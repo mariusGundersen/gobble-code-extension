@@ -20,6 +20,24 @@ describe('HTML Gobble', () => {
       expect(result.success).toBe(true);
       expect(result.newText).toBe('<div><span>hello</span></div>');
     });
+
+    it('should retain multiline formatting in HTML', () => {
+      const text = '<div>\n</div>\n<p>paragraph</p>';
+      const cursorOffset = 5;
+      const result = computeHtmlGobble(text, cursorOffset);
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('<div>\n<p>paragraph</p>\n</div>');
+    });
+
+    it('should gobble multiline element and preserve formatting', () => {
+      const text = '<div>\n</div>\n<span>line1</span>\n<span>line2</span>';
+      const cursorOffset = 5;
+      const result = computeHtmlGobble(text, cursorOffset);
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('<div>\n<span>line1</span>\n</div>\n<span>line2</span>');
+    });
   });
 
   describe('nested elements', () => {
@@ -80,6 +98,33 @@ describe('Brace (JavaScript/TypeScript) Gobble', () => {
 
       expect(result.success).toBe(true);
       expect(result.newText).toBe('function foo() {\n  bar();\n}');
+    });
+
+    it('should retain multiline formatting when gobbling', () => {
+      const text = 'if (x) {\n}\nfunction test() {\n  const a = 1;\n  const b = 2;\n}';
+      const cursorOffset = 10;
+      const result = computeBraceGobble(text, cursorOffset, 'javascript');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (x) {\n  function test() {\n    const a = 1;\n    const b = 2;\n  }\n}');
+    });
+
+    it('should gobble multiline statement and preserve indentation', () => {
+      const text = 'if (cond) {\n}\nconst obj = {\n  key: value,\n  key2: value2\n};';
+      const cursorOffset = 12;
+      const result = computeBraceGobble(text, cursorOffset, 'javascript');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (cond) {\n  const obj = {\n    key: value,\n    key2: value2\n  };\n}');
+    });
+
+    it('should gobble multiple statements and preserve formatting', () => {
+      const text = 'if (x) {\n}\nconst a = 1;\nconst b = 2;';
+      const cursorOffset = 10;
+      const result = computeBraceGobble(text, cursorOffset, 'javascript');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (x) {\n  const a = 1;\n}\nconst b = 2;');
     });
   });
 

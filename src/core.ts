@@ -19,7 +19,10 @@ export interface BraceGobbleResult {
 export function computeHtmlGobble(text: string, cursorOffset: number): HtmlGobbleResult {
   const ast = parse5.parseFragment(text, { sourceCodeLocationInfo: true }) as any;
 
-  const element = findInnermostHtmlElement(ast, cursorOffset);
+  let element = findInnermostHtmlElement(ast, cursorOffset);
+  if (!element || !element.sourceCodeLocation || !(element.sourceCodeLocation as any).endTag) {
+    element = findElementBeforeOffset(ast, cursorOffset);
+  }
   if (!element || !element.sourceCodeLocation || !(element.sourceCodeLocation as any).endTag) {
     return { success: false, error: 'No wrapping element found at cursor position' };
   }
@@ -49,9 +52,12 @@ export function computeHtmlGobble(text: string, cursorOffset: number): HtmlGobbl
   const closingTagText = text.substring(closingTagStart, closingTagEnd);
   const nextSiblingText = text.substring(nextSiblingStart, nextSiblingEnd);
 
+  // Get the whitespace between the closing tag and the next sibling
+  const betweenText = text.substring(closingTagEnd, nextSiblingStart);
+
   const newText = text.substring(0, closingTagStart)
-    + text.substring(closingTagEnd, nextSiblingStart)
     + nextSiblingText
+    + betweenText
     + closingTagText
     + text.substring(nextSiblingEnd);
 
@@ -67,12 +73,19 @@ function findInnermostHtmlElement(node: any, offset: number): any | null {
 
   for (const child of node.childNodes) {
     if (child.sourceCodeLocation && offset >= (child.sourceCodeLocation as any).startOffset && offset <= (child.sourceCodeLocation as any).endOffset) {
+      if (child.nodeName === '#text') {
+        return node;
+      }
       const deeper = findInnermostHtmlElement(child, offset);
       if (deeper) {
         return deeper;
       }
       return child;
     }
+  }
+
+  if (node.sourceCodeLocation && offset >= (node.sourceCodeLocation as any).startOffset && offset <= (node.sourceCodeLocation as any).endOffset) {
+    return node;
   }
 
   return null;
@@ -89,7 +102,46 @@ function findNextHtmlSibling(target: any): any | null {
     return null;
   }
 
-  return siblings[targetIndex + 1];
+  // Find the next sibling, skipping whitespace-only text nodes
+  for (let i = targetIndex + 1; i < siblings.length; i++) {
+    const sibling = siblings[i];
+    if (sibling.nodeName === '#text') {
+      const text = sibling.value || '';
+      if (text.trim() === '') {
+        continue; // Skip whitespace-only text nodes
+      }
+    }
+    return sibling;
+  }
+
+  return null;
+}
+
+function findElementBeforeOffset(node: any, offset: number): any | null {
+  if (!node.childNodes) {
+    return null;
+  }
+
+  let result = null;
+  for (const child of node.childNodes) {
+    if (child.sourceCodeLocation && (child.sourceCodeLocation as any).endOffset <= offset) {
+      if (child.nodeName !== '#text' && child.sourceCodeLocation && (child.sourceCodeLocation as any).endTag) {
+        result = child;
+      }
+      const deeper = findElementBeforeOffset(child, offset);
+      if (deeper) {
+        result = deeper;
+      }
+    }
+  }
+
+  return result;
+}
+
+function isWhitespaceNode(node: any): boolean {
+  if (node.nodeName !== '#text') return false;
+  const text = node.value || '';
+  return text.trim() === '';
 }
 
 export function computeBraceGobble(text: string, cursorOffset: number, languageId: string): BraceGobbleResult {
@@ -146,20 +198,39 @@ export function computeBraceGobble(text: string, cursorOffset: number, languageI
 
   const nextSiblingText = text.substring(nextSibling.start, nextSibling.end).trim();
   const openingBracePos = block.start; // Position of '{'
-  const closingBracePos = block.end - 1; // Position of '}'
+  const closingBracePos = block.end; // Position after '}'
 
-  // Move nextSibling inside the block
-  // newText = text[0:openingBracePos+1] + '\n  ' + nextSiblingText + text[closingBracePos+1:nextSibling.start] + '}' + text[nextSibling.end:]
+  // Get the indentation of the original nextSibling
+  const nextSiblingIndent = getIndentation(text, nextSibling.start);
+
+  // Adjust indentation: add 2 spaces for inside the block
+  const indentedText = indentText(nextSiblingText, nextSiblingIndent + 2);
 
   const newText = text.substring(0, openingBracePos + 1)
-    + '\n  ' + nextSiblingText
-    + text.substring(closingBracePos + 1, nextSibling.start)
+    + '\n' + indentedText
+    + '\n' + ' '.repeat(nextSiblingIndent)
     + '}'
     + text.substring(nextSibling.end);
 
-  const newCursorOffset = openingBracePos + 1 + nextSiblingText.length;
+  const newCursorOffset = openingBracePos + 1 + indentedText.length;
 
   return { success: true, newText, newCursorOffset };
+}
+
+function getIndentation(text: string, pos: number): number {
+  let indent = 0;
+  let i = pos - 1;
+  while (i >= 0 && (text[i] === ' ' || text[i] === '\t')) {
+    if (text[i] === ' ') indent++;
+    i--;
+  }
+  return indent;
+}
+
+function indentText(text: string, indent: number): string {
+  const lines = text.split('\n');
+  const indentStr = ' '.repeat(indent);
+  return lines.map(line => indentStr + line).join('\n');
 }
 
 interface BlockInfo {
