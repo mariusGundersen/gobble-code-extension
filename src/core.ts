@@ -170,6 +170,11 @@ export function computeBraceGobble(text: string, cursorOffset: number, languageI
 
   const { blockPath, block } = blockInfo;
 
+  // Handle JSX elements
+  if (block.type === 'JSXElement') {
+    return computeJsxGobble(text, cursorOffset, blockInfo.blockPath, block);
+  }
+
   // The block is the BlockStatement - we need to find the statement that owns this block
   const parentPath = blockPath.parentPath;
   if (!parentPath || !parentPath.parentPath) {
@@ -217,6 +222,46 @@ export function computeBraceGobble(text: string, cursorOffset: number, languageI
   return { success: true, newText, newCursorOffset };
 }
 
+function computeJsxGobble(text: string, cursorOffset: number, jsxPath: any, jsxElement: any): BraceGobbleResult {
+  const openingElement = jsxElement.openingElement;
+  const closingElement = jsxElement.closingElement;
+
+  if (!openingElement || !closingElement || openingElement.start === null || closingElement.end === null) {
+    return { success: false, error: 'Invalid JSX element' };
+  }
+
+  // Get the parent element's children (where this element is a child)
+  const parentPath = jsxPath.parentPath;
+  if (!parentPath || !parentPath.node || !Array.isArray(parentPath.node.children)) {
+    return { success: false, error: 'No parent element found' };
+  }
+
+  const parentChildren = parentPath.node.children;
+  const elementIndex = parentChildren.indexOf(jsxElement);
+  if (elementIndex === -1 || elementIndex >= parentChildren.length - 1) {
+    return { success: false, error: 'No next sibling to gobble' };
+  }
+
+  const nextSibling = parentChildren[elementIndex + 1];
+  if (!nextSibling || nextSibling.start === null || nextSibling.end === null) {
+    return { success: false, error: 'Invalid next sibling' };
+  }
+
+  const nextSiblingText = text.substring(nextSibling.start, nextSibling.end);
+  const closingTagStart = closingElement.start;
+  const closingTagEnd = closingElement.end;
+
+  const newText = text.substring(0, closingTagStart)
+    + nextSiblingText
+    + text.substring(closingTagEnd, nextSibling.start)
+    + text.substring(closingTagStart, closingTagEnd)
+    + text.substring(nextSibling.end);
+
+  const newCursorOffset = closingTagStart + nextSiblingText.length;
+  return { success: true, newText, newCursorOffset };
+}
+
+
 function getIndentation(text: string, pos: number): number {
   let indent = 0;
   let i = pos - 1;
@@ -251,6 +296,14 @@ function findInnermostBlock(ast: any, offset: number): BlockInfo | null {
       }
     },
     ObjectExpression(path: any) {
+      const node = path.node;
+      if (node.start !== null && node.end !== null && offset >= node.start && offset <= node.end) {
+        if (!result || (node.end - node.start) < (result.block.end - result.block.start)) {
+          result = { blockPath: path, block: node };
+        }
+      }
+    },
+    JSXElement(path: any) {
       const node = path.node;
       if (node.start !== null && node.end !== null && offset >= node.start && offset <= node.end) {
         if (!result || (node.end - node.start) < (result.block.end - result.block.start)) {

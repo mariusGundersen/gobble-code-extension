@@ -139,3 +139,74 @@ describe('Brace (JavaScript/TypeScript) Gobble', () => {
     });
   });
 });
+
+describe('JSX Gobble', () => {
+  describe('basic JSX gobble', () => {
+    it('should gobble JSX element into if block', () => {
+      const text = 'if (x) {\n}\n<div>Hello</div>;';
+      const cursorOffset = 10;
+      const result = computeBraceGobble(text, cursorOffset, 'javascriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (x) {\n  <div>Hello</div>;\n}');
+    });
+
+    it('should gobble JSX element into function block', () => {
+      const text = 'function foo() {\n}\nconst el = <Component />;';
+      const cursorOffset = 18;
+      const result = computeBraceGobble(text, cursorOffset, 'javascriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('function foo() {\n  const el = <Component />;\n}');
+    });
+
+    it('should gobble multiple JSX elements', () => {
+      const text = 'if (cond) {\n}\n<div>First</div>;\n<div>Second</div>;';
+      const cursorOffset = 12;
+      const result = computeBraceGobble(text, cursorOffset, 'javascriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (cond) {\n  <div>First</div>;\n}\n<div>Second</div>;');
+    });
+  });
+
+  describe('JSX with TypeScript', () => {
+    it('should gobble JSX element in TSX file', () => {
+      const text = 'if (x) {\n}\nconst el = <div>Hello</div>;';
+      const cursorOffset = 10;
+      const result = computeBraceGobble(text, cursorOffset, 'typescriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('if (x) {\n  const el = <div>Hello</div>;\n}');
+    });
+  });
+
+  describe('JSX nesting', () => {
+    it('should gobble text node into JSX element', () => {
+      const text = 'const el = <h2><a href="test"></a>Hello</h2>;';
+      const cursorOffset = 30;
+      const result = computeBraceGobble(text, cursorOffset, 'typescriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('const el = <h2><a href="test">Hello</a></h2>;');
+    });
+
+    it('should gobble JSX child into parent element', () => {
+      const text = 'const el = <div><span>child</span>text</div>;';
+      const cursorOffset = 18;
+      const result = computeBraceGobble(text, cursorOffset, 'typescriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('const el = <div><span>childtext</span></div>;');
+    });
+
+    it('should gobble complex JSX', () => {
+      const text = 'const el = <><div></div><h2><a href="/">Test</a></h2></>';
+      const cursorOffset = 18;
+      const result = computeBraceGobble(text, cursorOffset, 'typescriptreact');
+
+      expect(result.success).toBe(true);
+      expect(result.newText).toBe('const el = <><div><h2><a href="/">Test</a></h2></div></>');
+    })
+  });
+});
