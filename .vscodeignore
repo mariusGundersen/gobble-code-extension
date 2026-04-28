@@ -1,0 +1,11 @@
+.vscode/**
+out/test/**
+src/**
+.gitignore
+tsconfig.json
+**/tsconfig.json
+**/*.map
+**/*.ts
+**/LICENSE
+**/README.md
+**/plan.md

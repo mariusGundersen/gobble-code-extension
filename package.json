@@ -1,0 +1,56 @@
+{
+  "name": "gobble-code",
+  "displayName": "Gobble Code",
+  "description": "Gobble next code section into current wrapping element",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.74.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:gobble-code.gobbleNext"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gobble-code.gobbleNext",
+        "title": "Gobble Next Section"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "gobble-code.gobbleNext",
+        "key": "ctrl+alt+g",
+        "mac": "cmd+alt+g",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "watch": "npm run compile -- --watch",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@babel/parser": "^7.24.0",
+    "@babel/traverse": "^7.24.0",
+    "@types/babel__core": "^7.20.0",
+    "@types/babel__traverse": "^7.20.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^16.18.0",
+    "esbuild": "^0.20.0",
+    "jest": "^30.3.0",
+    "parse5": "^7.1.0",
+    "ts-jest": "^29.4.9",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.24.0",
+    "@babel/traverse": "^7.24.0",
+    "parse5": "^7.1.0"
+  }
+}
